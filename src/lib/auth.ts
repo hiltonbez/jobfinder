@@ -51,3 +51,27 @@ export async function changePassword(userId: string, current: string, next: stri
   await q('update users set pw=$2 where id=$1', [userId, await hashPassword(next)]);
   return { ok: true };
 }
+
+/** Emails a one-hour reset link. Always answers the same way, so it does not reveal who has an account. */
+export async function startReset(emailRaw: string, ip: string): Promise<Res> {
+  const email = cleanEmail(emailRaw);
+  if (!(await allow(`reset:${ip}`, 10, 60)) || !(await allow(`reset:${email}`, 3, 60))) return no(TOO_MANY);
+  const u = await one('select id from users where email=$1', [email]);
+  if (!u) return { ok: true };
+  const t = token();
+  await q(`delete from password_resets where user_id=$1 or expires_at < now()`, [u.id]);
+  await q(`insert into password_resets(hash,user_id,expires_at) values($1,$2,now() + interval '1 hour')`, [sha(t), u.id]);
+  const { send, APP_URL } = await import('./mail');
+  await send({ to: email, subject: 'Reset your JobFinder password', button: ['Choose a new password', `${APP_URL}/reset?t=${t}`],
+    lines: ['Someone asked to reset the password for your JobFinder account. If it was you, press the button below. The link works for one hour.', 'If it was not you, ignore this email. Your password stays the same.'] });
+  return { ok: true };
+}
+export async function finishReset(t: string, next: string): Promise<Res> {
+  const bad = passwordProblem(next); if (bad) return no(bad);
+  const r = await one(`select user_id from password_resets where hash=$1 and used_at is null and expires_at > now()`, [sha(t)]);
+  if (!r) return no('This reset link has expired or was already used. Ask for a new one.');
+  await q('update password_resets set used_at=now() where hash=$1', [sha(t)]);
+  await q('update users set pw=$2 where id=$1', [r.user_id, await hashPassword(next)]);
+  await q('delete from sessions where user_id=$1', [r.user_id]);
+  return { ok: true };
+}

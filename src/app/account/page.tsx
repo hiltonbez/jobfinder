@@ -3,6 +3,7 @@ import { Foot, Top } from '@/components/top';
 import { Form, Submit } from '@/components/client';
 import { deleteAction, passwordAction, signOutAction } from '../actions';
 import { signedIn } from '@/lib/session';
+import { Allowance } from '@/components/allowance';
 
 export const metadata: Metadata = { title: 'Account', robots: { index: false } };
 export default async function Account() {
@@ -10,6 +11,7 @@ export default async function Account() {
   return <><Top here="/account" /><main className="wrap narrow section stack-lg">
     <div className="stack"><h1>Account</h1><p className="dim">Signed in as <b>{u.email}</b></p></div>
     <form action={signOutAction}><Submit className="btn line">Sign out</Submit></form>
+    <Allowance userId={u.id} />
     <div className="card stack"><h2>Change password</h2>
       <Form action={passwordAction}>
         <label>Current password<input type="password" name="current" autoComplete="current-password" required /></label>

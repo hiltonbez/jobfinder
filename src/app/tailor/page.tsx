@@ -5,6 +5,7 @@ import { Form, Submit } from '@/components/client';
 import { tailorStartAction } from '../actions';
 import { q, one } from '@/lib/db';
 import { ready } from '@/lib/session';
+import { Allowance } from '@/components/allowance';
 
 export const metadata: Metadata = { title: 'Tailor my CV to a job', robots: { index: false } };
 
@@ -15,6 +16,7 @@ export default async function Tailor({ searchParams }: { searchParams: Promise<{
   return <><Top here="/tailor" /><main className="wrap narrow section stack-lg">
     <div className="stack"><h1>Tailor my CV to a job</h1>
       <p className="note">Give us the job advert you are applying for. JobFinder compares it with your CV and LinkedIn, shows what matches and what is missing, and suggests changes. You choose which changes to make, then download a CV for that job.</p></div>
+    <Allowance userId={u.id} brief />
     <Form action={tailorStartAction} className="card stack">
       {job && <><input type="hidden" name="job" value={job.id} /><p className="msg info small">Tailoring for <b>{job.title}</b>{job.company && <> at {job.company}</>}. We will read the advert from its link. If the site blocks us, paste the advert text below.</p></>}
       <label>Link to the job advert<input type="url" name="jd_url" defaultValue={job?.url ?? ''} placeholder="https://…" inputMode="url" /></label>

@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { q, one } from '@/lib/db';
-import { changePassword, endSession, signIn, signUp } from '@/lib/auth';
+import { changePassword, endSession, finishReset, signIn, signUp, startReset } from '@/lib/auth';
 import { admin, clearSession, ip, profileOf, sessionToken, setSession, signedIn } from '@/lib/session';
 import { allow, checkPassword } from '@/lib/secure';
 import { fileText } from '@/lib/read';
@@ -182,4 +182,25 @@ export async function tailorApplyAction(_: St, f: FormData): Promise<St> {
 export async function tailorDeleteAction(f: FormData) {
   const u = await signedIn(); await q('delete from tailored where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]);
   revalidatePath('/tailor'); redirect('/tailor');
+}
+
+export async function forgotAction(_: St, f: FormData): Promise<St> {
+  const r = await startReset(s(f, 'email', 200), await ip());
+  if (!r.ok) return { error: r.error };
+  return { ok: 'If there is an account with that email, we have sent a link to reset your password. Check your inbox and spam folder. The link works for one hour.' };
+}
+export async function resetAction(_: St, f: FormData): Promise<St> {
+  const next = String(f.get('next') ?? '');
+  if (next !== String(f.get('again') ?? '')) return { error: 'The two passwords are not the same.' };
+  const r = await finishReset(s(f, 't', 200), next);
+  if (!r.ok) return { error: r.error };
+  redirect('/signin?reset=1');
+}
+/** Admin: set one person's monthly AI allowance in thousands of tokens. Empty means the default. */
+export async function limitAction(f: FormData) {
+  await admin();
+  const raw = s(f, 'limit', 20), v = raw === '' ? null : Math.max(0, Math.min(100_000, Math.round(Number(raw)))) * 1000;
+  if (raw !== '' && !Number.isFinite(Number(raw))) return;
+  await q('update users set token_limit=$2 where id=$1', [s(f, 'id', 60), v]);
+  revalidatePath('/admin');
 }

@@ -10,7 +10,8 @@ import { atsFallback, extractFallback, linkedinFallback, rankFallback, tailorFal
 // Without ANTHROPIC_API_KEY every step still works on built-in rules, so the app can run before the key is added.
 const MODEL = process.env.AI_MODEL || 'claude-opus-5-5';
 const FAST = process.env.AI_FAST_MODEL || 'claude-haiku-5-5';
-const CAP = Number(process.env.AI_MONTHLY_TOKENS || 2_000_000);
+/** Default monthly allowance per person. An admin can set a different one for anyone. */
+export const CAP = Number(process.env.AI_MONTHLY_TOKENS || 300_000);
 let client: Anthropic | undefined;
 export const aiOn = () => !!process.env.ANTHROPIC_API_KEY;
 const month = () => new Date().toISOString().slice(0, 7);
@@ -19,9 +20,14 @@ async function usable(userId: string) {
   if (!aiOn()) return null;
   const u = await one('select ai_ok_at from users where id=$1', [userId]);
   if (!u?.ai_ok_at) return null;
-  const t = await one('select tokens from ai_usage where user_id=$1 and month=$2', [userId, month()]);
-  if ((t?.tokens ?? 0) >= CAP) return null;
+  const a = await allowance(userId);
+  if (a.used >= a.limit) return null;
   return (client ??= new Anthropic({ timeout: 180_000, maxRetries: 2 }));
+}
+/** Tokens used this month and this person's monthly limit. */
+export async function allowance(userId: string) {
+  const r = await one(`select u.token_limit, coalesce(a.tokens,0)::bigint used from users u left join ai_usage a on a.user_id=u.id and a.month=$2 where u.id=$1`, [userId, month()]);
+  return { used: Number(r?.used ?? 0), limit: r?.token_limit == null ? CAP : Number(r.token_limit), on: aiOn() };
 }
 async function count(userId: string, u?: { input_tokens: number; output_tokens: number }) {
   if (u) await q('insert into ai_usage(user_id,month,tokens) values($1,$2,$3) on conflict(user_id,month) do update set tokens=ai_usage.tokens+excluded.tokens', [userId, month(), u.input_tokens + u.output_tokens]);
