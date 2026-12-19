@@ -6,12 +6,12 @@ import { changePassword, endSession, finishReset, signIn, signUp, startReset } f
 import { admin, clearSession, ip, profileOf, sessionToken, setSession, signedIn } from '@/lib/session';
 import { allow, checkPassword } from '@/lib/secure';
 import { fileText } from '@/lib/read';
-import { compareToJob, extractProfile, rankJobs, reviewLinkedIn, writeAtsCv } from '@/lib/ai';
+import { answerAsk, compareToJob, extractProfile, planAsk, rankJobs, reviewLinkedIn, writeAtsCv } from '@/lib/ai';
 import { pageText } from '@/lib/page';
 import { applyTailor } from '@/lib/tailor';
-import { findJobs } from '@/lib/jobs';
+import { adzuna, findJobs, remotive, webSearch } from '@/lib/jobs';
 import { loadDemo } from '@/lib/demo';
-import { emptyExtracted, MODES, type Extracted, type JobFit, type Wants } from '@/lib/types';
+import { emptyExtracted, MODES, type AskResult, type Extracted, type FoundJob, type JobFit, type Wants } from '@/lib/types';
 
 type St = { error?: string; ok?: string } | undefined;
 const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? '').trim().slice(0, max);
@@ -203,4 +203,35 @@ export async function limitAction(f: FormData) {
   if (raw !== '' && !Number.isFinite(Number(raw))) return;
   await q('update users set token_limit=$2 where id=$1', [s(f, 'id', 60), v]);
   revalidatePath('/admin');
+}
+
+// Ask: a question in the person's own words becomes a web search, and the AI answers from what it finds.
+export async function askAction(_: St, f: FormData): Promise<St> {
+  const u = await signedIn(), question = s(f, 'q', 500).replace(/\s+/g, ' ');
+  if (question.length < 5) return { error: 'Type what you are looking for, for example “find me handyman work near Fourways”.' };
+  if (!(await allow(`ask:${u.id}`, 15, 60))) return { error: 'You have asked 15 questions this hour. Please try again a bit later.' };
+  const p = await profileOf(u.id), w: Partial<Wants> = p?.wants ?? {};
+  const plan = await planAsk(u.id, question, w);
+  const wants = { ...w, roles: plan.roles.length ? plan.roles : w.roles ?? [], location: plan.location, countries: plan.countries, mode: plan.mode } as Wants;
+  const safe = (x: Promise<FoundJob[]>) => x.catch(() => [] as FoundJob[]);
+  let found = (await Promise.all([safe(webSearch(plan.queries, true, 8)), wants.roles.length ? safe(adzuna(wants)) : [], plan.mode === 'remote' && wants.roles.length ? safe(remotive(wants)) : []])).flat();
+  if (found.length < 5) found = found.concat(await safe(webSearch(plan.queries.slice(0, 3), false, 8)));
+  const seen = new Set<string>();
+  found = found.filter(j => { const k = j.url.split('#')[0]; if (!j.title || seen.has(k)) return false; seen.add(k); return true; });
+  const { data, by } = await answerAsk(u.id, question, plan, found);
+  const results: AskResult[] = data.items.slice(0, 30).map(x => ({ ...found[x.n], score: x.score, why: x.why }));
+  const row = await one('insert into asks(user_id,question,plan,answer,tips,results,by) values($1,$2,$3,$4,$5,$6,$7) returning id',
+    [u.id, question, JSON.stringify(plan), data.answer, JSON.stringify(data.tips), JSON.stringify(results), by]);
+  redirect(`/ask/${row!.id}`);
+}
+export async function askSaveAction(f: FormData) {
+  const u = await signedIn(), a = await one('select results from asks where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]);
+  const j: AskResult | undefined = a?.results?.[Number(s(f, 'n', 4))];
+  if (j && !(await one('select 1 from jobs where user_id=$1 and url=$2', [u.id, j.url])))
+    await q(`insert into jobs(user_id,url,title,company,location,mode,source,snippet,posted,score,why,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'saved')`,
+      [u.id, j.url, j.title, j.company, j.location, j.mode, j.source, j.snippet, j.posted, j.score, j.why]);
+  revalidatePath('/ask'); revalidatePath('/jobs');
+}
+export async function askDeleteAction(f: FormData) {
+  const u = await signedIn(); await q('delete from asks where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]); redirect('/ask');
 }

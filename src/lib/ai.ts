@@ -3,8 +3,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { q, one } from './db';
-import { Ats, Extracted, JobFit, LinkedIn, emptyExtracted, type FoundJob, type Wants } from './types';
-import { atsFallback, extractFallback, linkedinFallback, rankFallback, tailorFallback } from './rules';
+import { AskAnswer, AskPlan, Ats, Extracted, JobFit, LinkedIn, emptyExtracted, type FoundJob, type Wants } from './types';
+import { askAnswerFallback, askPlanFallback, atsFallback, extractFallback, linkedinFallback, rankFallback, tailorFallback } from './rules';
 
 // Claude reads the CV, writes the new one, reviews LinkedIn and ranks jobs.
 // Without ANTHROPIC_API_KEY every step still works on built-in rules, so the app can run before the key is added.
@@ -107,3 +107,31 @@ Rules:
 }
 
 export { emptyExtracted };
+
+/** Turns a question in the person's own words into a web search. */
+export async function planAsk(userId: string, question: string, w?: Partial<Wants>): Promise<AskPlan> {
+  const r = await shaped(userId, `You turn a job seeker's question into a job search. ${DATA} The question is from the person; their profile is background only, so the question wins when they differ.
+- understood: one plain sentence saying what you understood they want ("Handyman and odd-job work in or near Fourways, Johannesburg.").
+- roles: 1 to 4 job titles employers use for this work, most common first (e.g. Handyman, Maintenance Technician, General Worker).
+- location: the place they named, made clear ("Fourways, Johannesburg"); or their profile location if they named none; "" for remote-only.
+- countries: the country of that place.
+- mode: remote, hybrid, onsite or any.
+- queries: 3 to 6 web search queries that find real, current adverts and paid work for this, in that place. Mix job boards and local or gig sites used in that country (for South Africa e.g. Gumtree, Indeed, PNet, Careers24, Job Mail, Kandua, SweepSouth), and plain searches such as "handyman needed Fourways". No quotes around whole queries.`,
+    `Question: ${question}\n\nProfile: ${JSON.stringify({ roles: w?.roles, location: w?.location, countries: w?.countries, mode: w?.mode })}`, AskPlan, true, 2000);
+  const fb = askPlanFallback(question, w);
+  if (!r) return fb;
+  return { ...r, roles: r.roles.slice(0, 4), queries: [...new Set(r.queries.map(x => x.trim()).filter(Boolean))].slice(0, 6) };
+}
+
+/** Answers the question from what the search found, and scores each result. */
+export async function answerAsk(userId: string, question: string, plan: AskPlan, jobs: FoundJob[]): Promise<{ data: AskAnswer; by: 'ai' | 'rules' }> {
+  const part = jobs.slice(0, 50);
+  const r = await shaped(userId, `You are JobFinder, a friendly job-search helper. Answer the person's question using ONLY the search results given. ${DATA}
+- answer: 2 to 5 plain sentences speaking to the person. Say what you found for what they asked (how many real openings, where, what kind, any pay or dates the results give). If little or nothing fits, say so honestly and say where else to look. Never invent jobs, employers, pay or contact details.
+- tips: 2 to 5 short, practical next steps for this kind of work in that place (sites to register on, what to say when applying, how to stay safe from job scams).
+- items: score each result 0 to 100 for how well it answers the question (real current opening or paid work, right kind of work, right place). Below 30 for list pages, articles, courses, or the wrong work or place. why: one short sentence.`,
+    `Question: ${question}\nWhat we searched for: ${plan.understood}\n\nResults:\n${part.map((j, i) => `${i}. ${j.title} | ${j.company} | ${j.location} | ${j.source} | ${j.snippet.slice(0, 350)}`).join('\n') || '(nothing came back)'}`, AskAnswer, false, 8000);
+  if (!r) return { data: askAnswerFallback(plan, part), by: 'rules' };
+  r.items = r.items.filter(x => part[x.n]).map(x => ({ ...x, score: Math.max(0, Math.min(100, Math.round(x.score))), why: x.why.slice(0, 300) })).filter(x => x.score >= 30).sort((a, b) => b.score - a.score);
+  return { data: r, by: 'ai' };
+}

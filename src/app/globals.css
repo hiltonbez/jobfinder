@@ -53,3 +53,4 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}table.t td,table.t th
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
 @media print{.top,.foot,.noprint{display:none!important}.cvpaper{border:0;box-shadow:none;padding:0}}
+a.chip{text-decoration:none;color:inherit}a.chip:hover{border-color:var(--teal);background:#fff}

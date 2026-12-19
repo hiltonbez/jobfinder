@@ -1,4 +1,4 @@
-import { emptyExtracted, type Ats, type Extracted, type FoundJob, type JobFit, type LinkedIn, type Suggestion, type Wants } from './types';
+import { emptyExtracted, type AskAnswer, type AskPlan, type Ats, type Extracted, type FoundJob, type JobFit, type LinkedIn, type Suggestion, type Wants } from './types';
 
 // Built-in rules used when the AI is not connected (or the person has not agreed to it).
 // They are honest and simple: they never invent anything.
@@ -115,4 +115,35 @@ export function tailorFallback(cv: Extracted, li: string, jd: string): JobFit {
     summary: want.length ? `You show ${matched.length} of the ${want.length} skills we found in this advert. Turn on the AI for a line-by-line comparison and rewritten bullets.` : 'We could not find many skill keywords in this advert. Turn on the AI for a full comparison.',
     matched, missing, suggestions: sugg,
     linkedin: [...(matched.length ? [`Pin these skills at the top of your LinkedIn Skills: ${matched.slice(0, 5).join(', ')}.`] : []), ...(title ? [`Add “${title}” to your Open to Work job titles.`] : [])] };
+}
+
+const FILLER = /\b(any|some|me|my|all|the|good|new|local|people|someone|looking|find|work|jobs?)\b/gi;
+const title = (s: string) => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+/** Reads a plain question such as "find me work in the Fourways area for a handyman". */
+export function askPlanFallback(question: string, w?: Partial<Wants>): AskPlan {
+  const t = question.replace(/\s+/g, ' ').trim();
+  const loc = t.match(/\b(?:in|near|around|close to|based in)\s+(?:the\s+)?([a-z][a-z' -]{1,40}?)(?:\s+(?:area|region|suburb|surrounds)\b|\s+(?:for|as|that|which|who|with|doing|where|and)\b|[,.?!]|$)/i)?.[1]?.trim() ?? '';
+  const raw = t.match(/\b(?:as|for)\s+(?:a|an)\s+([a-z][a-z /&-]{1,40}?)(?:\s+(?:in|near|around|job|jobs|work|role|position|that|who)\b|[,.?!]|$)/i)?.[1]
+    ?? t.match(/\b([a-z][a-z /&-]{1,30}?)\s+(?:jobs?|work|vacanc(?:y|ies)|positions?|roles?|gigs?)\b/i)?.[1] ?? '';
+  const role = raw.replace(FILLER, ' ').replace(/\b(remote|part[- ]time|full[- ]time|entry[- ]level)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const roles = role ? [title(role)] : (w?.roles ?? []).slice(0, 2);
+  const mode = /\bremote|work from home|wfh\b/i.test(t) ? 'remote' : /\bhybrid\b/i.test(t) ? 'hybrid' : /\bon[- ]?site|office\b/i.test(t) ? 'onsite' : 'any';
+  const location = loc ? title(loc) : mode === 'remote' ? '' : w?.location ?? '';
+  const r = roles[0] ?? 'jobs', where = mode === 'remote' ? 'remote' : location;
+  const queries = [...new Set([`${r} jobs ${where}`, `${r} vacancy ${where} ${w?.countries ?? ''}`, `${r} needed ${where}`].map(x => x.replace(/\s+/g, ' ').trim()))];
+  return { understood: `${roles.join(', ') || 'Any'} work${where ? ` ${mode === 'remote' ? '(remote)' : `in or near ${where}`}` : ''}.`, roles, location, countries: w?.countries ?? '', mode, queries };
+}
+/** Scores results on the words of the question when the AI is not available. */
+export function askAnswerFallback(plan: AskPlan, jobs: FoundJob[]): AskAnswer {
+  const words = plan.roles.flatMap(r => r.toLowerCase().split(/\s+/)).filter(x => x.length > 2), place = plan.location.toLowerCase().split(',')[0].trim();
+  const items = jobs.map((j, n) => {
+    const text = `${j.title} ${j.snippet} ${j.location}`.toLowerCase(), hit = words.filter(x => text.includes(x)).length, near = !!place && text.includes(place);
+    return { n, score: Math.min(95, 35 + (words.length ? Math.round(40 * hit / words.length) : 20) + (near ? 20 : 0)), why: [hit && `Mentions ${plan.roles[0]}`, near && `mentions ${plan.location}`].filter(Boolean).join(' and ') || 'Came up in the search' };
+  }).filter(x => x.score >= 45).sort((a, b) => b.score - a.score);
+  const what = `${plan.roles[0] ?? 'work'}${plan.location ? ` near ${plan.location}` : ''}`;
+  return {
+    answer: items.length ? `I searched the web for ${what} and found ${items.length} result${items.length === 1 ? '' : 's'} worth a look. The best matches are first. Open each one to check it is still open before you apply.` : `I searched the web for ${what} but nothing useful came back this time. Try other words for the job, or a bigger area nearby.`,
+    tips: [plan.roles[0] ? `Try other names for this work as well as “${plan.roles[0]}”, and a bigger area nearby.` : 'Name the kind of work and the place, for example “handyman work near Fourways”.', 'Search again in a few days: new adverts appear every day.', 'Never pay anyone to get a job.'],
+    items
+  };
 }

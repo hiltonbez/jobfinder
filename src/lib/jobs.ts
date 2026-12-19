@@ -24,11 +24,12 @@ export function queries(w: Wants) {
   return [...new Set(out)].slice(0, 6);
 }
 
-async function firecrawl(w: Wants): Promise<FoundJob[]> {
-  const key = process.env.FIRECRAWL_API_KEY; if (!key) return [];
-  const all = await Promise.allSettled(queries(w).map(query => get('https://api.firecrawl.dev/v2/search', {
+/** Firecrawl web search for a list of queries. `month` keeps results to the last month. */
+export async function webSearch(qs: string[], month = true, limit = 10): Promise<FoundJob[]> {
+  const key = (process.env.FIRECRAWL_API_KEY ?? '').trim().replace(/^Bearer\s+/i, ''); if (!key || !qs.length) return [];
+  const all = await Promise.allSettled(qs.map(query => get('https://api.firecrawl.dev/v2/search', {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, limit: 10, sources: [{ type: 'web' }], tbs: 'qdr:m', ignoreInvalidURLs: true })
+    body: JSON.stringify({ query, limit, sources: [{ type: 'web' }], ...(month ? { tbs: 'qdr:m' } : {}), ignoreInvalidURLs: true })
   }, 45000)));
   const out: FoundJob[] = [];
   for (const r of all) {
@@ -40,8 +41,10 @@ async function firecrawl(w: Wants): Promise<FoundJob[]> {
       out.push({ url: it.url, title: strip(it.title || '').replace(/\s*[|–-]\s*(LinkedIn|Indeed.*|Glassdoor|PNet|Careers24).*$/i, '').slice(0, 160) || 'Job advert', company: '', location: '', mode: /remote/i.test(`${it.title} ${it.description}`) ? 'Remote' : '', source: host, snippet: strip(it.description || '').slice(0, 600), posted: '' });
     }
   }
+  if (!out.length) console.error('firecrawl: no results for', qs.length, 'queries');
   return out;
 }
+const firecrawl = (w: Wants) => webSearch(queries(w));
 
 const ADZUNA = new Set(['gb', 'us', 'za', 'au', 'ca', 'de', 'fr', 'in', 'it', 'nl', 'nz', 'pl', 'sg', 'at', 'be', 'br', 'ch', 'es', 'mx']);
 const COUNTRY: Record<string, string> = { 'south africa': 'za', 'united kingdom': 'gb', uk: 'gb', england: 'gb', 'united states': 'us', usa: 'us', australia: 'au', canada: 'ca', germany: 'de', france: 'fr', india: 'in', italy: 'it', netherlands: 'nl', 'new zealand': 'nz', poland: 'pl', singapore: 'sg', austria: 'at', belgium: 'be', brazil: 'br', switzerland: 'ch', spain: 'es', mexico: 'mx' };
@@ -51,7 +54,7 @@ export function countryCodes(w: Wants) {
   if (/johannesburg|cape town|durban|pretoria|gauteng|sandton|port elizabeth|gqeberha|bloemfontein|centurion|midrand/.test(text)) set.add('za');
   return [...set].filter(c => ADZUNA.has(c)).slice(0, 3);
 }
-async function adzuna(w: Wants): Promise<FoundJob[]> {
+export async function adzuna(w: Wants): Promise<FoundJob[]> {
   const id = process.env.ADZUNA_APP_ID, key = process.env.ADZUNA_APP_KEY; if (!id || !key) return [];
   const codes = countryCodes(w); if (!codes.length) codes.push('za');
   const calls = codes.flatMap(c => w.roles.slice(0, 2).map(r => ({ c, r })));
@@ -59,7 +62,7 @@ async function adzuna(w: Wants): Promise<FoundJob[]> {
   return all.flatMap(r => r.status === 'fulfilled' ? (r.value.results ?? []).map((j: any) => ({ url: j.redirect_url, title: strip(j.title ?? ''), company: j.company?.display_name ?? '', location: j.location?.display_name ?? '', mode: /remote/i.test(j.title + j.description) ? 'Remote' : '', source: 'Adzuna', snippet: strip(j.description ?? '').slice(0, 600), posted: (j.created ?? '').slice(0, 10) })) : []);
 }
 
-async function remotive(w: Wants): Promise<FoundJob[]> {
+export async function remotive(w: Wants): Promise<FoundJob[]> {
   if (w.mode !== 'remote' && w.mode !== 'any') return [];
   const all = await Promise.allSettled(w.roles.slice(0, 3).map(r => get(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(r)}&limit=20`)));
   return all.flatMap(r => r.status === 'fulfilled' ? (r.value.jobs ?? []).map((j: any) => ({ url: j.url, title: j.title, company: j.company_name ?? '', location: j.candidate_required_location || 'Remote', mode: 'Remote', source: 'Remotive', snippet: strip(j.description ?? '').slice(0, 600), posted: (j.publication_date ?? '').slice(0, 10) })) : []);

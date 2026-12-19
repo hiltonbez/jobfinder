@@ -20,7 +20,7 @@ const strip = (html: string) => html
 
 export async function pageText(raw: string): Promise<{ text: string; error?: string }> {
   let u: URL; try { u = new URL(raw); } catch { return { text: '', error: 'That link does not look right.' }; }
-  const key = process.env.FIRECRAWL_API_KEY;
+  const key = (process.env.FIRECRAWL_API_KEY ?? '').trim().replace(/^Bearer\s+/i, '');
   if (key) {
     try {
       const r = await fetch('https://api.firecrawl.dev/v2/scrape', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },

@@ -38,3 +38,16 @@ export const JobFit = z.object({
   matched: z.array(z.string()), missing: z.array(z.string()), suggestions: z.array(Suggestion), linkedin: z.array(z.string())
 });
 export type JobFit = z.infer<typeof JobFit>;
+
+/** What a free-text question asks for, turned into a search. */
+export const AskPlan = z.object({
+  understood: z.string(), roles: z.array(z.string()), location: z.string(), countries: z.string(),
+  mode: z.enum(['any', 'remote', 'hybrid', 'onsite']), queries: z.array(z.string())
+});
+export type AskPlan = z.infer<typeof AskPlan>;
+export const AskAnswer = z.object({
+  answer: z.string(), tips: z.array(z.string()),
+  items: z.array(z.object({ n: z.number(), score: z.number(), why: z.string() }))
+});
+export type AskAnswer = z.infer<typeof AskAnswer>;
+export interface AskResult extends FoundJob { score: number; why: string }
