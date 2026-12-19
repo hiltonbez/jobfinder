@@ -15,6 +15,7 @@ export default function Home() {
   const ld = [
     { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'JobFinder by AiFundi', url: 'https://jobfinder.aifundi.io', applicationCategory: 'BusinessApplication', operatingSystem: 'Any (web browser)', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'ZAR' }, description: 'Free AI job search tool: ATS-ready CV, LinkedIn profile review and matching jobs from across the web.', publisher: { '@type': 'Organization', name: 'AiFundi', url: 'https://aifundi.io' }, license: 'https://opensource.org/licenses/MIT' },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+    { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'How to use JobFinder by AiFundi', description: 'A narrated walkthrough: create a free account, upload your CV, get an ATS-ready CV, improve your LinkedIn profile and find matching jobs.', thumbnailUrl: 'https://jobfinder.aifundi.io/video/jobfinder-how-to.jpg', contentUrl: 'https://jobfinder.aifundi.io/video/jobfinder-how-to.mp4', embedUrl: 'https://jobfinder.aifundi.io/#video', uploadDate: '2026-12-19', duration: 'PT1M38S', publisher: { '@type': 'Organization', name: 'AiFundi', url: 'https://aifundi.io' } },
     { '@context': 'https://schema.org', '@type': 'HowTo', name: 'How to find a job with JobFinder', step: ['Create a free account', 'Upload your CV and LinkedIn profile', 'Answer a few questions about the work you want', 'Download your ATS-ready CV', 'Update LinkedIn with the suggested text', 'Review matching jobs and apply'].map((t, i) => ({ '@type': 'HowToStep', position: i + 1, name: t })) }
   ];
   return <>
@@ -25,7 +26,7 @@ export default function Home() {
         <span className="kicker">Free · Open source · Made in South Africa</span>
         <h1>Find work faster with a free AI job coach</h1>
         <p>Upload your CV once. JobFinder makes it ATS-ready, tells you exactly what to fix on LinkedIn, and searches the web for jobs that fit you, locally, remote or abroad.</p>
-        <div className="row"><Link href="/signup" className="btn">Start free, no card needed</Link><a href="#how" className="btn line">See how it works</a></div>
+        <div className="row"><Link href="/signup" className="btn">Start free, no card needed</Link><a href="#video" className="btn line">Watch how it works</a></div>
       </div></section>
 
       <section className="section" id="how"><div className="wrap stack-lg">
@@ -39,6 +40,14 @@ export default function Home() {
             ['Get matched jobs', 'JobFinder searches job boards and company sites worldwide and scores each job against your profile.']
           ].map(([t, d], i) => <li key={t} className="card stack"><span className="step-n">{i + 1}</span><h3>{t}</h3><p className="dim">{d}</p></li>)}
         </ol>
+        <figure className="stack" style={{ margin: 0 }} id="video">
+          <h3>Watch the 2-minute walkthrough</h3>
+          <video controls preload="none" playsInline poster="/video/jobfinder-how-to.jpg" width={1280} height={720} style={{ width: '100%', height: 'auto', borderRadius: 16, border: '1px solid var(--line)', background: 'var(--petrol)' }} aria-label="How to use JobFinder, a narrated walkthrough">
+            <source src="/video/jobfinder-how-to.mp4" type="video/mp4" />
+            <a href="/video/jobfinder-how-to.mp4">Download the JobFinder walkthrough video</a>
+          </video>
+          <figcaption className="dim small">Sign up, upload your CV, get an ATS-ready CV, fix your LinkedIn and see matched jobs.</figcaption>
+        </figure>
       </div></section>
 
       <section className="section alt"><div className="wrap grid g2" style={{ alignItems: 'center' }}>
