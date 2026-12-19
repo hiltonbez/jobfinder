@@ -1,4 +1,4 @@
-import type { Ats, Extracted, LinkedIn, Wants } from './types';
+import type { Ats, Extracted, JobFit, LinkedIn, Wants } from './types';
 import type { Q } from './db';
 
 // A made-up job seeker used for demos. Nothing here is a real person or a real job advert.
@@ -103,6 +103,47 @@ export const demoJobs = [
   { title: 'SEO and Content Manager', where: 'Cape Town', mode: 'Hybrid', score: 62, why: 'Matches your SEO work, but it is in Cape Town.' }
 ].map((j, i) => ({ ...j, url: (i % 2 ? search(j.title, j.where).indeed : search(j.title, j.where).li) + `&demo=${i}`, source: 'Demo sample', company: 'Sample listing (demo)', snippet: `This is a demo listing that opens a real job search for "${j.title}" in ${j.where}. Run a live search to see real adverts.` }));
 
+export const DEMO_ADVERT = `Digital Marketing Manager (Sample advert for the demo)
+Company: Ubuntu Home & Living (fictional)
+Location: Johannesburg, hybrid (3 days in the office)
+
+About the role
+We are looking for a Digital Marketing Manager to lead paid media, SEO and email marketing for our growing online store.
+
+What you will do
+- Plan and manage paid search and paid social campaigns (Google Ads, Meta Ads) and own the monthly budget
+- Grow organic traffic through SEO and content
+- Run email marketing and customer retention campaigns
+- Report on performance with Google Analytics 4 and present insights to the leadership team
+- Lead and develop a team of two marketing coordinators
+
+What you need
+- 5+ years in digital or performance marketing, ideally in e-commerce or retail
+- Hands-on Google Ads and Meta Ads experience
+- Google Analytics 4 and Excel reporting
+- SEO and content marketing
+- People management experience
+- Klaviyo or a similar email platform is an advantage`;
+
+export const demoFit: JobFit = {
+  title: 'Digital Marketing Manager', company: 'Ubuntu Home & Living', match_before: 64, match_after: 84,
+  summary: 'You are a strong fit on paid media, SEO, email and e-commerce, and your 7 years of experience meet the 5+ years asked for. The gaps are Google Analytics 4 and people management, so address those honestly in your cover letter.',
+  matched: ['Google Ads', 'Meta Ads', 'SEO', 'Email marketing', 'E-commerce', 'Retail', 'Excel reporting', '5+ years in digital marketing'],
+  missing: ['Google Analytics 4', 'People management', 'Klaviyo'],
+  suggestions: [
+    { section: 'headline', job: -1, current: 'Digital Marketing | Performance Marketing | E-commerce', suggested: 'Digital Marketing Manager candidate | Paid Media (Google Ads, Meta Ads) | SEO | E-commerce', why: 'Puts the advert’s job title and its top three keywords at the top of your CV.' },
+    { section: 'summary', job: -1, current: 'Digital marketer with 7 years of experience in retail and FMCG…', suggested: 'Digital marketer with 7 years of experience in retail e-commerce and FMCG. Plans and runs paid search and paid social campaigns on Google Ads and Meta Ads, grows organic traffic through on-page SEO, and sends the monthly customer email newsletter. Builds monthly performance reports in Excel. Ready to step up to a Digital Marketing Manager role in Johannesburg (hybrid).', why: 'Uses the advert’s wording (paid search, paid social, organic traffic) for work you already do.' },
+    { section: 'skills', job: -1, current: 'Digital marketing, Performance marketing, Google Ads, Meta Ads, SEO, Email marketing…', suggested: 'Google Ads, Meta Ads, Paid search, Paid social, SEO, Content marketing, Email marketing, E-commerce, Excel reporting', why: 'These match the advert’s requirements word for word, and your experience shows each one.' },
+    { section: 'experience', job: 0, current: 'Run Google Ads and Meta Ads campaigns that drive traffic to the online store.', suggested: 'Plan and manage paid search and paid social campaigns on Google Ads and Meta Ads, driving traffic and sales to the online store.', why: 'Matches the advert’s first duty almost exactly.' },
+    { section: 'experience', job: 0, current: 'Support website updates and on-page SEO for product and category pages.', suggested: 'Grow organic traffic with on-page SEO and content updates for product and category pages.', why: 'The advert asks for organic growth through SEO and content.' },
+    { section: 'experience', job: 0, current: 'Plan, write and send the monthly customer email newsletter.', suggested: 'Plan, write and send the monthly customer email newsletter to keep online shoppers coming back.', why: 'Links your email work to the customer retention the advert mentions.' },
+    { section: 'experience', job: 1, current: 'Built monthly marketing performance reports in Excel.', suggested: 'Built monthly marketing performance reports in Excel and shared the results with the Marketing Manager.', why: 'The advert wants someone who reports on performance and shares insights.' },
+    { section: 'other', job: -1, current: '', suggested: 'The advert asks for Google Analytics 4. If you have used it, add it to your skills. If not, Google’s free “Google Analytics Certification” takes a few hours: mention you are completing it.', why: 'Only you know if this is true.' },
+    { section: 'other', job: -1, current: '', suggested: 'The role leads a team of two. In your cover letter, give an example of guiding others, for example briefing suppliers or event staff at Nandi Foods.', why: 'People management is not on your CV.' }
+  ],
+  linkedin: ['Change your LinkedIn headline to match the new CV headline.', 'Pin Google Ads, Meta Ads and SEO as your top three skills.', 'Add “Digital Marketing Manager” to your Open to Work job titles.', 'Add the rewritten Brightside Retail bullets to your LinkedIn experience.']
+};
+
 export async function loadDemo(q: Q, userId: string) {
   await q(`update users set ai_ok_at=coalesce(ai_ok_at,now()) where id=$1`, [userId]);
   await q(`insert into profiles(user_id) values($1) on conflict do nothing`, [userId]);
@@ -110,4 +151,11 @@ export async function loadDemo(q: Q, userId: string) {
     [userId, DEMO_CV, DEMO_LINKEDIN, JSON.stringify(demoExtracted), JSON.stringify(demoWants), JSON.stringify(demoAts), JSON.stringify(demoLinkedIn)]);
   await q('delete from jobs where user_id=$1', [userId]);
   for (const j of demoJobs) await q(`insert into jobs(user_id,url,title,company,location,mode,source,snippet,score,why) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [userId, j.url, j.title, j.company, j.where, j.mode, j.source, j.snippet, j.score, j.why]);
+  await loadDemoTailor(q, userId);
+}
+
+export async function loadDemoTailor(q: Q, userId: string) {
+  await q('delete from tailored where user_id=$1', [userId]);
+  await q(`insert into tailored(user_id,title,company,url,jd_text,base,review) values($1,$2,$3,'',$4,$5,$6)`,
+    [userId, demoFit.title, demoFit.company, DEMO_ADVERT, JSON.stringify(demoAts.cv), JSON.stringify(demoFit)]);
 }

@@ -26,3 +26,15 @@ export const LinkedIn = z.object({
 export type LinkedIn = z.infer<typeof LinkedIn>;
 export interface FoundJob { url: string; title: string; company: string; location: string; mode: string; source: string; snippet: string; posted: string }
 export const emptyExtracted = (): Extracted => ({ name: '', headline: '', email: '', phone: '', location: '', linkedin: '', summary: '', years_experience: 0, skills: [], experience: [], education: [], certifications: [], languages: [] });
+
+/** One suggested change to the CV for a particular job. `job` is the index into cv.experience (or -1). */
+export const Suggestion = z.object({
+  section: z.enum(['headline', 'summary', 'skills', 'experience', 'other']), job: z.number(),
+  current: z.string(), suggested: z.string(), why: z.string()
+});
+export type Suggestion = z.infer<typeof Suggestion>;
+export const JobFit = z.object({
+  title: z.string(), company: z.string(), match_before: z.number(), match_after: z.number(), summary: z.string(),
+  matched: z.array(z.string()), missing: z.array(z.string()), suggestions: z.array(Suggestion), linkedin: z.array(z.string())
+});
+export type JobFit = z.infer<typeof JobFit>;

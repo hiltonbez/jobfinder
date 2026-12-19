@@ -1,4 +1,4 @@
-import { emptyExtracted, type Ats, type Extracted, type FoundJob, type LinkedIn, type Wants } from './types';
+import { emptyExtracted, type Ats, type Extracted, type FoundJob, type JobFit, type LinkedIn, type Suggestion, type Wants } from './types';
 
 // Built-in rules used when the AI is not connected (or the person has not agreed to it).
 // They are honest and simple: they never invent anything.
@@ -81,4 +81,38 @@ export function rankFallback(p: Extracted, w: Wants, jobs: FoundJob[]) {
     score = Math.min(95, score);
     return { score, why: skills.length ? `Matches your skills: ${skills.slice(0, 4).join(', ')}.` : roleHit ? 'The job title matches what you are looking for.' : 'A possible match. Read the advert to check.' };
   });
+}
+
+/** Rough job title and company from the top of an advert. */
+export function advertHeader(jd: string) {
+  const ls = lines(jd).slice(0, 15);
+  const title = (ls.find(l => /^(job title|position|role)\s*[:\-]/i.test(l))?.replace(/^[^:\-]+[:\-]\s*/, '') ?? ls.find(l => l.length > 3 && l.length < 80 && !/^(about|apply|share|save|home|jobs?)\b/i.test(l)) ?? '').replace(/^#+\s*/, '');
+  const company = (jd.match(/(?:company|employer|organisation|organization)\s*[:\-]\s*([^\n]{2,60})/i)?.[1] ?? jd.match(/\b(?:at|join)\s+([A-Z][\w&.'-]+(?:\s[A-Z][\w&.'-]+){0,3})/)?.[1] ?? '').trim();
+  return { title: title.slice(0, 120), company: company.slice(0, 80) };
+}
+
+export function tailorFallback(cv: Extracted, li: string, jd: string): JobFit {
+  const { title, company } = advertHeader(jd);
+  // Advert's skills in the order it mentions them, leaving out words too broad to help (e.g. "Marketing").
+  const broad = new Set(['marketing', 'sales', 'admin', 'research', 'training', 'driving', 'hr']), jl = jd.toLowerCase();
+  const want = findSkills(jd).filter(x => !broad.has(x.toLowerCase())).sort((a, b) => jl.indexOf(a.toLowerCase()) - jl.indexOf(b.toLowerCase()));
+  const have = `${JSON.stringify(cv)}\n${li}`.toLowerCase();
+  const matched = want.filter(s => have.includes(s.toLowerCase())), missing = want.filter(s => !matched.includes(s));
+  const before = want.length ? Math.round(15 + 70 * matched.length / want.length) : 50;
+  const sugg: Suggestion[] = [];
+  if (title && !cv.headline.toLowerCase().includes(title.toLowerCase()))
+    sugg.push({ section: 'headline', job: -1, current: cv.headline || 'None', suggested: [title, ...matched.slice(0, 2)].join(' | '), why: 'Recruiters and ATS systems look for the advert’s job title at the top of your CV.' });
+  const top = new Set(cv.skills.slice(0, 8).map(s => s.toLowerCase())), lift = matched.filter(s => !top.has(s.toLowerCase()));
+  if (lift.length) sugg.push({ section: 'skills', job: -1, current: cv.skills.slice(0, 8).join(', ') || 'None', suggested: lift.join(', '), why: 'These skills are in the advert and in your experience, so put them first.' });
+  if (matched.length && cv.summary) {
+    const kept = cv.summary.split(/(?<=\.)\s+/).filter(x => !/^(looking for|seeking|currently looking|i am looking)/i.test(x)).join(' ').trim();
+    const ms = matched.slice(0, 3), list = ms.length > 1 ? `${ms.slice(0, -1).join(', ')} and ${ms.at(-1)}` : ms[0];
+    sugg.push({ section: 'summary', job: -1, current: cv.summary, suggested: `${kept} Looking for ${title ? `the ${title} role` : 'this role'}${company ? ` at ${company}` : ''}, bringing hands-on experience in ${list}.`, why: 'Ends your summary with the role you are applying for and the advert’s key skills.' });
+  }
+  if (missing.length) sugg.push({ section: 'other', job: -1, current: '', suggested: `The advert asks for ${missing.slice(0, 6).join(', ')}. If you have any of these, add them to your skills and give an example in a bullet. If not, say in your cover letter how you are learning them.`, why: 'We never add skills you have not shown, so only you can decide this.' });
+  const after = Math.min(95, before + (sugg.some(s => s.section === 'headline') ? 6 : 0) + (lift.length ? 8 : 0) + (sugg.some(s => s.section === 'summary') ? 5 : 0));
+  return { title, company, match_before: before, match_after: after,
+    summary: want.length ? `You show ${matched.length} of the ${want.length} skills we found in this advert. Turn on the AI for a line-by-line comparison and rewritten bullets.` : 'We could not find many skill keywords in this advert. Turn on the AI for a full comparison.',
+    matched, missing, suggestions: sugg,
+    linkedin: [...(matched.length ? [`Pin these skills at the top of your LinkedIn Skills: ${matched.slice(0, 5).join(', ')}.`] : []), ...(title ? [`Add “${title}” to your Open to Work job titles.`] : [])] };
 }

@@ -8,10 +8,11 @@ A free, open-source AI job hunting assistant for people looking for work. Live a
 4. **Get an ATS-ready CV**: before and after scores, what changed, and a clean one-column Word file to download (or print to PDF).
 5. **Fix LinkedIn**: a prioritised list of changes with ready-to-paste text, a Copy button and a link to the profile.
 6. **Get matched jobs** from across the web, each scored 0 to 100 with a reason. Save, mark as applied or hide.
+7. **Tailor your CV to a job**: paste, upload or link a job advert. JobFinder compares it with your CV and LinkedIn, shows what matches and what is missing, and suggests changes. You tick the ones you want, and it makes a CV for that job to download. It never adds skills you have not shown.
 
 ## Why LinkedIn is not edited directly
 
-LinkedIn has no public API that lets other apps read or edit a member's profile, and signing in on someone's behalf breaks LinkedIn's terms and can get their account restricted. JobFinder writes the text and the person pastes it in, which takes seconds per section.
+LinkedIn has no public API that lets other apps read or edit a member's profile, and signing in on someone's behalf breaks LinkedIn's terms and can get their account restricted. JobFinder writes the text and the person pastes it in, which takes seconds per section. For the same reason there is no LinkedIn login inside the app: LinkedIn blocks being shown inside other sites, and an app-run browser holding someone's LinkedIn session is exactly the automation LinkedIn bans.
 
 ## Stack
 

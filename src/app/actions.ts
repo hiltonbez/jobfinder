@@ -6,10 +6,12 @@ import { changePassword, endSession, signIn, signUp } from '@/lib/auth';
 import { admin, clearSession, ip, profileOf, sessionToken, setSession, signedIn } from '@/lib/session';
 import { allow, checkPassword } from '@/lib/secure';
 import { fileText } from '@/lib/read';
-import { extractProfile, rankJobs, reviewLinkedIn, writeAtsCv } from '@/lib/ai';
+import { compareToJob, extractProfile, rankJobs, reviewLinkedIn, writeAtsCv } from '@/lib/ai';
+import { pageText } from '@/lib/page';
+import { applyTailor } from '@/lib/tailor';
 import { findJobs } from '@/lib/jobs';
 import { loadDemo } from '@/lib/demo';
-import { emptyExtracted, MODES, type Extracted, type Wants } from '@/lib/types';
+import { emptyExtracted, MODES, type Extracted, type JobFit, type Wants } from '@/lib/types';
 
 type St = { error?: string; ok?: string } | undefined;
 const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? '').trim().slice(0, max);
@@ -145,3 +147,39 @@ export async function deleteAction(_: St, f: FormData): Promise<St> {
 }
 
 export async function demoAction() { const u = await admin(); await loadDemo(q, u.id); revalidatePath('/', 'layout'); redirect('/jobs'); }
+
+/** Tailor the CV to one job advert: read the advert, compare, and save the suggestions for the person to approve. */
+export async function tailorStartAction(_: St, f: FormData): Promise<St> {
+  const u = await signedIn(), p = await profileOf(u.id); if (!p || p.step < 3) redirect('/start');
+  if (!(await allow(`tailor:${u.id}`, 12, 60))) return { error: 'You have compared 12 adverts this hour. Try again a little later.' };
+  const file = await fileText(f.get('jd_file') as File | null); if (file.error) return { error: file.error };
+  let jd = [s(f, 'jd_text', 40000), file.text].filter(Boolean).join('\n\n'), url = s(f, 'jd_url', 1000);
+  const job = s(f, 'job', 60) ? await one('select * from jobs where id=$1 and user_id=$2', [s(f, 'job', 60), u.id]) : null;
+  if (!url && job) url = job.url;
+  if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+  if (!jd && url) { const r = await pageText(url); jd = r.text; if (!jd && job && job.snippet.length > 200) jd = `${job.title}\n${job.company}\n${job.location}\n\n${job.snippet}`; if (!jd) return { error: r.error }; }
+  if (jd.length < 200) return { error: jd ? 'That advert is very short. Paste the whole job description, including the duties and requirements.' : 'Paste the job description, upload it, or give us the link to the advert.' };
+  const base: Extracted = { ...emptyExtracted(), ...(p.ats?.cv ?? p.extracted) };
+  const r = await compareToJob(u.id, base, p.linkedin_text, jd);
+  const title = job?.title || r.data.title || '', company = job?.company || r.data.company || '';
+  const row = await one(`insert into tailored(user_id,title,company,url,jd_text,base,review) values($1,$2,$3,$4,$5,$6,$7) returning id`,
+    [u.id, title.slice(0, 160), company.slice(0, 120), url.slice(0, 1000), jd, JSON.stringify(base), JSON.stringify({ ...r.data, title, company, by: r.by })]);
+  redirect(`/tailor/${row!.id}`);
+}
+
+/** Writes the tailored CV using only the suggestions the person ticked. */
+export async function tailorApplyAction(_: St, f: FormData): Promise<St> {
+  const u = await signedIn(), t = await one('select * from tailored where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]);
+  if (!t) return { error: 'We could not find that comparison.' };
+  const review = t.review as JobFit, ok = [...new Set(f.getAll('ok').map(Number))].filter(i => Number.isInteger(i) && review.suggestions[i] && review.suggestions[i].section !== 'other');
+  if (!ok.length) return { error: 'Tick at least one change to make.' };
+  const cv = applyTailor({ ...emptyExtracted(), ...t.base }, review.suggestions, ok);
+  await q('update tailored set approved=$3, cv=$4, updated_at=now() where id=$1 and user_id=$2', [t.id, u.id, JSON.stringify(ok), JSON.stringify(cv)]);
+  revalidatePath(`/tailor/${t.id}`); revalidatePath('/tailor');
+  return { ok: `Done. Your CV for this job has ${ok.length} change${ok.length === 1 ? '' : 's'}. Download it above.` };
+}
+
+export async function tailorDeleteAction(f: FormData) {
+  const u = await signedIn(); await q('delete from tailored where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]);
+  revalidatePath('/tailor'); redirect('/tailor');
+}

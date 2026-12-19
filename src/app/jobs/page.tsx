@@ -36,6 +36,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<{ t
         </div>
         <div className="acts row" style={{ justifyContent: 'flex-end' }}>
           <a className="btn small" href={j.url} target="_blank" rel="noopener noreferrer nofollow">View and apply ↗</a>
+          <Link className="btn line small" href={`/tailor?job=${j.id}`}>Tailor my CV</Link>
           {([['saved', 'Save'], ['applied', 'I applied'], ['hidden', 'Hide'], ['new', 'Move back']] as const).filter(([s]) => s !== j.status && (s !== 'new' || j.status !== 'new')).map(([s, t]) =>
             <form key={s} action={jobAction}><input type="hidden" name="id" value={j.id} /><input type="hidden" name="status" value={s} /><Submit className="btn line small" busy="…">{t}</Submit></form>)}
         </div>

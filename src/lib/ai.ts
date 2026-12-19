@@ -3,8 +3,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { q, one } from './db';
-import { Ats, Extracted, LinkedIn, emptyExtracted, type FoundJob, type Wants } from './types';
-import { atsFallback, extractFallback, linkedinFallback, rankFallback } from './rules';
+import { Ats, Extracted, JobFit, LinkedIn, emptyExtracted, type FoundJob, type Wants } from './types';
+import { atsFallback, extractFallback, linkedinFallback, rankFallback, tailorFallback } from './rules';
 
 // Claude reads the CV, writes the new one, reviews LinkedIn and ranks jobs.
 // Without ANTHROPIC_API_KEY every step still works on built-in rules, so the app can run before the key is added.
@@ -77,6 +77,27 @@ Score each advert 0 to 100 for how well it fits the person: role and level, skil
     for (const x of r?.items ?? []) if (part[x.n]) out[s + x.n] = { score: Math.max(0, Math.min(100, Math.round(x.score))), why: x.why.slice(0, 300) };
   }
   return out;
+}
+
+export async function compareToJob(userId: string, cv: Extracted, li: string, jd: string): Promise<{ data: JobFit; by: 'ai' | 'rules' }> {
+  const r = await shaped(userId, `You are an expert recruiter. Compare the person's CV and LinkedIn profile with the job advert they are applying for, and suggest changes to the CV so it matches the advert as closely as the truth allows. ${DATA} ${TRUTH}
+Rules:
+- title and company: from the advert ("" if not given).
+- match_before: honest 0-100 fit of the current CV for this advert. match_after: the fit if every suggestion is accepted.
+- matched: advert requirements and keywords the person clearly shows. missing: advert requirements the person does not show anywhere in the CV or LinkedIn profile.
+- suggestions: 5 to 12 concrete changes, most important first.
+  - section "headline": suggested is the new headline line (under 120 characters).
+  - section "summary": suggested is the full new 3-4 line professional summary aimed at this advert.
+  - section "skills": suggested is a comma-separated list of skills to put first, using the advert's exact wording, ONLY for skills the person really shows in the CV or LinkedIn profile.
+  - section "experience": job is the 0-based index of the job in the CV JSON experience list. current is the exact bullet text being replaced, copied from the CV JSON, or "" to add a new bullet. suggested is the rewritten bullet: start with a strong verb, use the advert's keywords, keep every fact true. A new bullet may only use facts found in the CV or LinkedIn profile (LinkedIn often has extra detail).
+  - section "other": advice that is not a CV text change (job is -1), e.g. how to handle a missing requirement in the cover letter.
+  - job is -1 for every section except "experience". why is one short sentence.
+- Never put a missing requirement into the headline, summary, skills or bullets.
+- linkedin: 2 to 5 short, specific tips to align the LinkedIn profile with this advert.
+- summary: two plain sentences on how well they fit and what matters most.`,
+    `CV (JSON; experience is indexed from 0):\n${JSON.stringify(cv)}\n\nLinkedIn profile text:\n${li.slice(0, 20000) || '(not given)'}\n\nJob advert:\n${jd.slice(0, 30000)}`, JobFit, false, 16000);
+  if (r) r.suggestions = r.suggestions.filter(s => s.suggested.trim() && (s.section !== 'experience' || !!cv.experience[s.job]));
+  return r ? { data: r, by: 'ai' } : { data: tailorFallback(cv, li, jd), by: 'rules' };
 }
 
 export { emptyExtracted };
