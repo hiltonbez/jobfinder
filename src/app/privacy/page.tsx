@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { Foot, Top } from '@/components/top';
 export const metadata: Metadata = { title: 'Privacy notice', description: 'How JobFinder by AiFundi handles your CV, LinkedIn profile and job search data, in line with POPIA.', alternates: { canonical: '/privacy' } };
+export const dynamic = 'force-static';
 export default async function Privacy() {
-  return <><Top /><main className="wrap narrow section stack">
+  return <><Top pub /><main className="wrap narrow section stack">
     <h1>Privacy notice</h1><p className="dim">Last updated 19 December 2026</p>
     <h2>Who we are</h2><p>JobFinder is a free service run by AiFundi in South Africa. We follow the Protection of Personal Information Act (POPIA).</p>
     <h2>What we keep</h2><p>Your name, email address and a scrambled form of your password; the text of your CV and LinkedIn profile; your answers about the work you want; your new CV; your LinkedIn review; and the jobs we found for you. Your uploaded files are read in memory and not stored.</p>

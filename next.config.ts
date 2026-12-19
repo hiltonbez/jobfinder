@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 const dev = process.env.NODE_ENV === 'development';
-const csp = ["default-src 'self'", `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", `connect-src 'self'${dev ? ' ws:' : ''}`, "form-action 'self'", "frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'"].join('; ');
+const csp = ["default-src 'self'", `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com${dev ? " 'unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", `connect-src 'self' https://cloudflareinsights.com${dev ? ' ws:' : ''}`, "form-action 'self'", "frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'"].join('; ');
 const config: NextConfig = {
   output: 'standalone', poweredByHeader: false, devIndicators: false,
   serverExternalPackages: ['@electric-sql/pglite', 'pg', 'unpdf', 'mammoth'],

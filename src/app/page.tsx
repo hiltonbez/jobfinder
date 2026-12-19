@@ -1,7 +1,5 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { Foot, Top } from '@/components/top';
-import { me } from '@/lib/session';
 
 const FAQ = [
   ['Is JobFinder really free?', 'Yes. JobFinder is free to use and its code is open source. There are no adverts and we never sell your details.'],
@@ -12,8 +10,8 @@ const FAQ = [
   ['What happens to my CV?', 'Your CV file is read in memory and not stored. We keep the text so you can update your CV later, and you can delete your account and everything in it at any time.']
 ];
 
-export default async function Home() {
-  if (await me()) redirect('/start');
+export const dynamic = 'force-static';
+export default function Home() {
   const ld = [
     { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'JobFinder by AiFundi', url: 'https://jobfinder.aifundi.io', applicationCategory: 'BusinessApplication', operatingSystem: 'Any (web browser)', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'ZAR' }, description: 'Free AI job search tool: ATS-ready CV, LinkedIn profile review and matching jobs from across the web.', publisher: { '@type': 'Organization', name: 'AiFundi', url: 'https://aifundi.io' }, license: 'https://opensource.org/licenses/MIT' },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
@@ -21,9 +19,9 @@ export default async function Home() {
   ];
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-    <Top />
+    <Top pub />
     <main>
-      <section className="hero"><div className="wrap stack-lg fade">
+      <section className="hero"><div className="wrap stack-lg">
         <span className="kicker">Free · Open source · Made in South Africa</span>
         <h1>Find work faster with a free AI job coach</h1>
         <p>Upload your CV once. JobFinder makes it ATS-ready, tells you exactly what to fix on LinkedIn, and searches the web for jobs that fit you, locally, remote or abroad.</p>

@@ -3,8 +3,8 @@ import { me } from '@/lib/session';
 import { one } from '@/lib/db';
 
 export function Mark() { return <svg viewBox="36 194 480 404" aria-hidden="true"><use href="#mark" /></svg>; }
-export async function Top({ here }: { here?: string }) {
-  const u = await me(), p = u ? await one('select step from profiles where user_id=$1', [u.id]) : null, done = (p?.step ?? 0) >= 5;
+export async function Top({ here, pub }: { here?: string; pub?: boolean }) {
+  const u = pub ? null : await me(), p = u ? await one('select step from profiles where user_id=$1', [u.id]) : null, done = (p?.step ?? 0) >= 5;
   const link = (href: string, t: string) => <Link href={href} aria-current={here === href ? 'page' : undefined}>{t}</Link>;
   return <header className="top"><div className="wrap">
     <Link href={u ? (done ? '/jobs' : '/start') : '/'} className="brand"><Mark /> JobFinder <small>by AiFundi</small></Link>
