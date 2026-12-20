@@ -33,6 +33,7 @@ async function open(): Promise<Db> {
     (db as any).exec = (s: string) => lite.exec(s);
   }
   await migrate(db);
+  if (url) await copyFromLocal(db);
   await (await import('./seed')).seed(db.q);
   return db;
 }
@@ -48,6 +49,31 @@ async function migrate(db: Db) {
       await q('insert into migrations(name) values($1)', [f]);
     });
   }
+}
+
+// When the app first starts on Postgres, it brings over everything from the old local folder (if there is one).
+// It runs only while Postgres has no users, in one transaction, and leaves the folder untouched as a backup.
+const TABLES = ['users', 'profiles', 'sessions', 'jobs', 'searches', 'ai_usage', 'tailored', 'password_resets', 'asks', 'briefs'];
+async function copyFromLocal(db: Db) {
+  const dir = process.env.LOCAL_DB ?? path.join(process.cwd(), '.data', 'pg');
+  if (!fs.existsSync(path.join(dir, 'PG_VERSION'))) return;
+  if ((await db.q('select count(*)::int n from users'))[0].n > 0) return;
+  const { PGlite } = await import('@electric-sql/pglite');
+  const src = await PGlite.create(dir);
+  const val = (v: unknown) => v !== null && typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v;
+  try {
+    await db.tx(async q => {
+      await q('select pg_advisory_xact_lock(74122)');
+      if ((await q('select count(*)::int n from users'))[0].n > 0) return;
+      for (const t of TABLES) {
+        if (!(await src.query('select 1 from information_schema.tables where table_name=$1', [t])).rows.length) continue;
+        const rows = (await src.query(`select * from ${t}`)).rows as Row[];
+        for (const r of rows) { const cols = Object.keys(r); await q(`insert into ${t} (${cols.map(k => `"${k}"`).join(',')}) values (${cols.map((_, i) => `$${i + 1}`).join(',')}) on conflict do nothing`, cols.map(k => val(r[k]))); }
+        console.log(`moved to Postgres: ${t} ${rows.length} rows`);
+      }
+    });
+  } catch (e) { console.error('Moving the local data to Postgres failed, nothing was changed:', (e as Error).message); throw e; }
+  finally { await src.close(); }
 }
 
 const g = globalThis as unknown as { __db?: Promise<Db> };

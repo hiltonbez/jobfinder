@@ -1,4 +1,4 @@
-// One-off: copies everything from the local PGlite folder into the Postgres database in DATABASE_URL.
+// Manual fallback (the app now does this by itself on first start against Postgres): copies everything from the local PGlite folder into the Postgres database in DATABASE_URL.
 // Run inside the app container after DATABASE_URL is set:  node scripts/copy-db.mjs
 // The app must have started once against Postgres first, so the tables exist. Existing rows in Postgres are replaced.
 import { PGlite } from '@electric-sql/pglite';
@@ -7,7 +7,7 @@ import pg from 'pg';
 const dir = process.env.LOCAL_DB ?? '/app/.data/pg';
 if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is not set'); process.exit(1); }
 const src = new PGlite(dir), dst = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
-const TABLES = ['users', 'profiles', 'sessions', 'jobs', 'searches', 'ai_usage', 'tailored', 'password_resets'];
+const TABLES = ['users', 'profiles', 'sessions', 'jobs', 'searches', 'ai_usage', 'tailored', 'password_resets', 'asks', 'briefs'];
 const val = v => v !== null && typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v;
 
 const c = await dst.connect();
