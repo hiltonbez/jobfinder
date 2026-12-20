@@ -36,7 +36,14 @@ export default async function Start() {
           <label>Your LinkedIn profile link <span className="dim">(optional)</span><input type="url" name="linkedin_url" defaultValue={p.linkedin_url} placeholder="https://www.linkedin.com/in/your-name" /></label>
           <details className="card soft"><summary><b>Let JobFinder read your LinkedIn profile</b> <span className="dim">(recommended, 30 seconds)</span></summary>
             <div className="stack" style={{ marginTop: 12 }}>
-              <p className="small dim">LinkedIn does not let other apps read profiles directly, so download yours as a PDF: open your profile on a computer, click <b>Resources</b> (or <b>More</b>) under your name, then <b>Save to PDF</b>. Upload that file here.</p>
+              <div className="small dim stack" style={{ gap: 4 }}><p style={{ margin: 0 }}>LinkedIn does not let other apps read profiles directly, so save yours as a PDF and upload it here. On a computer:</p>
+                <ol style={{ margin: 0, paddingLeft: 20 }}>
+                  <li>Open LinkedIn and click <b>Me</b> (your photo, top right), then <b>View Profile</b>.</li>
+                  <li>Under your name and headline, find the row of buttons: <b>Open to</b>, <b>Add section</b>, <b>Resources</b>. Click <b>Resources</b>. (Not the <b>More</b> menu at the top of the page.)</li>
+                  <li>Click <b>Save to PDF</b>. LinkedIn downloads a file called <b>Profile.pdf</b> to your Downloads folder.</li>
+                  <li>Upload that file below.</li>
+                </ol>
+                <p style={{ margin: 0 }}>On the phone app there is no Save to PDF, so use a computer, or paste your text below instead.</p></div>
               <label>LinkedIn PDF<input type="file" name="linkedin_pdf" accept=".pdf,application/pdf" /></label>
               <label>Or paste your headline, About and experience text<textarea name="linkedin_text" maxLength={30000} placeholder="Paste from your LinkedIn profile" /></label>
             </div>
