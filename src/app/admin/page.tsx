@@ -27,7 +27,7 @@ export default async function Admin() {
       <tr><td>Firecrawl web search (FIRECRAWL_API_KEY)</td><td>{on(s.firecrawl)}</td></tr>
       <tr><td>Adzuna job index (ADZUNA_APP_ID, ADZUNA_APP_KEY)</td><td>{on(s.adzuna)}</td></tr>
       <tr><td>Remotive and Arbeitnow</td><td>✓ On (no key needed)</td></tr>
-      <tr><td>Password reset email (SMTP_URL, MAIL_FROM)</td><td>{on(!!process.env.SMTP_URL)}</td></tr>
+      <tr><td>Email: morning briefs and password resets (RESEND_API_KEY, or SMTP_URL)</td><td>{on(!!(process.env.RESEND_API_KEY || process.env.SMTP_URL))}</td></tr>
       <tr><td>Database</td><td>{process.env.DATABASE_URL ? '✓ Postgres' : 'Local file (PGlite): add DATABASE_URL for backups'}</td></tr></tbody></table></div>
     <div className="card stack"><h2>Demo</h2><p className="dim">Reloads the made-up demo job seeker (Thandi Mokoena) into your own account: CV, answers, ATS CV, LinkedIn review and sample jobs.</p>
       <form action={demoAction}><Submit busy="Loading…">Reset my account to the demo profile</Submit></form></div>
