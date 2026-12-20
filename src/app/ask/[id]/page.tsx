@@ -4,7 +4,9 @@ import { notFound } from 'next/navigation';
 import { Foot, Top } from '@/components/top';
 import { AskBox } from '@/components/ask';
 import { Submit } from '@/components/client';
-import { askDeleteAction, askSaveAction } from '../../actions';
+import { askDeleteAction, askSaveAction, askTailorAction } from '../../actions';
+import { BriefForm } from '@/components/brief';
+import { hh } from '@/lib/briefs';
 import { q, one } from '@/lib/db';
 import { signedIn } from '@/lib/session';
 import type { AskPlan, AskResult } from '@/lib/types';
@@ -16,6 +18,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const a = await one('select * from asks where id=$1 and user_id=$2', [id, u.id]); if (!a) notFound();
   const plan = a.plan as AskPlan, results = a.results as AskResult[], tips = a.tips as string[];
+  const brief = await one('select id, hour, daily, email from briefs where user_id=$1 and (id=$2 or lower(question)=lower($3))', [u.id, a.brief_id, a.question]);
   const mine = new Set((await q('select url from jobs where user_id=$1 and url = any($2::text[])', [u.id, results.map(r => r.url)])).map(r => r.url));
   return <><Top here="/ask" /><main className="wrap section stack-lg">
     <div className="stack"><p className="dim small"><Link href="/ask">← All questions</Link></p>
@@ -26,6 +29,12 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
       {String(a.answer).split(/\n+/).map((t, i) => <p key={i}>{t}</p>)}
       {tips.length > 0 && <><h3 style={{ fontSize: 16 }}>Next steps</h3><ul className="stack" style={{ gap: 6, margin: 0 }}>{tips.map((t, i) => <li key={i}>{t}</li>)}</ul></>}
       {a.by === 'rules' && <p className="dim small">Answered with JobFinder’s built-in rules, not the AI.</p>}
+    </section>
+    <section className="card stack" id="save" aria-label="Save this search">
+      <h2 style={{ fontSize: 20 }}>{brief ? 'Saved search' : 'Save this search?'}</h2>
+      {brief ? <><p className="dim">{brief.daily ? <>Your morning brief goes to <b>{brief.email}</b> at <b>{hh(brief.hour)}</b> each day.</> : 'Saved, with no morning email.'} You can change it here or under <Link href="/profile#searches">Profile</Link>.</p>
+        <BriefForm email={u.email} b={brief as any} /></>
+        : <><p className="dim">I can run this search for you every morning and email you anything new. Would you like a morning brief?</p><BriefForm question={a.question} askId={a.id} email={u.email} /></>}
     </section>
     {results.length > 0 && <section className="stack"><h2>Results ({results.length})</h2>
       <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} className="stack">{results.map((j, n) => <li key={j.url} className="card job fade">
@@ -38,6 +47,7 @@ export default async function Answer({ params }: { params: Promise<{ id: string 
         </div>
         <div className="acts row" style={{ justifyContent: 'flex-end' }}>
           <a className="btn small" href={j.url} target="_blank" rel="noopener noreferrer nofollow">Open ↗</a>
+          <form action={askTailorAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="n" value={n} /><Submit className="btn line small" busy="…">Tailor my CV</Submit></form>
           {mine.has(j.url) ? <Link className="btn line small" href="/jobs?tab=saved">In my jobs ✓</Link>
             : <form action={askSaveAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="n" value={n} /><Submit className="btn line small" busy="…">Save to my jobs</Submit></form>}
         </div>
