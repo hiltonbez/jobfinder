@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { me } from '@/lib/session';
 import { one } from '@/lib/db';
 
-export function Mark() { return <svg viewBox="36 194 480 404" aria-hidden="true"><use href="#mark" /></svg>; }
+/** AiFundi's 3D mark (webp, png fallback; fixed size so nothing shifts while it loads). */
+export function Mark() { return <picture className="mark"><source srcSet="/brand/aifundi-mark-3d.webp" type="image/webp" /><img src="/brand/aifundi-mark-3d.png" alt="" width={204} height={180} /></picture>; }
 export async function Top({ here, pub }: { here?: string; pub?: boolean }) {
   const u = pub ? null : await me(), p = u ? await one('select step from profiles where user_id=$1', [u.id]) : null, done = (p?.step ?? 0) >= 5;
   const link = (href: string, t: string) => <Link href={href} aria-current={here === href ? 'page' : undefined}>{t}</Link>;
