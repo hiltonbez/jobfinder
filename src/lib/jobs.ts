@@ -68,7 +68,20 @@ export async function remotive(w: Wants): Promise<FoundJob[]> {
   return all.flatMap(r => r.status === 'fulfilled' ? (r.value.jobs ?? []).map((j: any) => ({ url: j.url, title: j.title, company: j.company_name ?? '', location: j.candidate_required_location || 'Remote', mode: 'Remote', source: 'Remotive', snippet: strip(j.description ?? '').slice(0, 600), posted: (j.publication_date ?? '').slice(0, 10) })) : []);
 }
 
-async function arbeitnow(w: Wants): Promise<FoundJob[]> {
+/** Himalayas: a free remote-only job board with a search API. */
+export async function himalayas(roles: string[]): Promise<FoundJob[]> {
+  const all = await Promise.allSettled(roles.slice(0, 2).map(r => get(`https://himalayas.app/jobs/api/search?q=${encodeURIComponent(r)}`)));
+  return all.flatMap(r => r.status === 'fulfilled' ? (r.value.jobs ?? []).slice(0, 20).map((j: any) => ({ url: j.applicationLink || j.guid, title: strip(j.title ?? ''), company: j.companyName ?? '', location: Array.isArray(j.locationRestrictions) && j.locationRestrictions.length ? `Remote (${j.locationRestrictions.slice(0, 3).join(', ')})` : 'Remote, worldwide', mode: 'Remote', source: 'Himalayas', snippet: strip(j.excerpt || j.description || '').slice(0, 600), posted: j.pubDate ? new Date(Number(j.pubDate) * 1000).toISOString().slice(0, 10) : '' })) : []);
+}
+
+/** Jobicy: a free remote-only job board. Its search is by tag (a word from the job title). */
+export async function jobicy(roles: string[]): Promise<FoundJob[]> {
+  const tags = [...new Set(roles.slice(0, 2).map(r => r.toLowerCase().replace(/[^a-z ]/g, '').trim()).filter(Boolean))];
+  const all = await Promise.allSettled(tags.map(t => get(`https://jobicy.com/api/v2/remote-jobs?count=20&tag=${encodeURIComponent(t)}`)));
+  return all.flatMap(r => r.status === 'fulfilled' ? (r.value.jobs ?? []).map((j: any) => ({ url: j.url, title: strip(j.jobTitle ?? ''), company: j.companyName ?? '', location: j.jobGeo ? `Remote (${j.jobGeo})` : 'Remote', mode: 'Remote', source: 'Jobicy', snippet: strip(j.jobExcerpt || j.jobDescription || '').slice(0, 600), posted: (j.pubDate ?? '').slice(0, 10) })) : []);
+}
+
+export async function arbeitnow(w: Wants): Promise<FoundJob[]> {
   // A Europe-focused board: use it for remote searches, or when the person names Europe.
   const europe = /germany|europe|netherlands|austria|switzerland|berlin|munich/i.test(`${w.countries} ${w.location}`);
   if (!europe && w.mode !== 'remote' && w.mode !== 'any') return [];

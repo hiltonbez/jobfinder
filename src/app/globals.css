@@ -19,7 +19,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .card{border:1px solid var(--line);border-radius:16px;padding:22px;background:#fff}
 .card.soft{background:var(--mist);border-color:transparent}
 label{display:block;font-weight:600;font-size:15px}label .dim{font-weight:400}
-input[type=text],input[type=email],input[type=password],input[type=url],input[type=file],select,textarea{display:block;width:100%;margin-top:6px;padding:11px 13px;border:1px solid #B7C7CD;border-radius:10px;background:#fff;font-weight:400}
+input[type=text],input[type=email],input[type=tel],input[type=password],input[type=url],input[type=file],select,textarea{display:block;width:100%;margin-top:6px;padding:11px 13px;border:1px solid #B7C7CD;border-radius:10px;background:#fff;font-weight:400}
 textarea{min-height:110px;resize:vertical;line-height:1.5}
 input:focus,select:focus,textarea:focus{border-color:var(--teal);outline:3px solid rgba(46,157,181,.25);outline-offset:0}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400}.check input{margin-top:5px;width:18px;height:18px;accent-color:var(--teal)}
@@ -54,3 +54,15 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}table.t td,table.t th
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
 @media print{.top,.foot,.noprint{display:none!important}.cvpaper{border:0;box-shadow:none;padding:0}}
 a.chip{text-decoration:none;color:inherit}a.chip:hover{border-color:var(--teal);background:#fff}
+/* Big, phone-friendly choices (work style, skills) and the CV Builder */
+.choice.big{flex-direction:column}.choice.big span{display:flex;flex-direction:column;gap:2px;border-radius:12px;padding:12px 16px;width:100%}.choice.big small{font-weight:400;color:var(--dim);font-size:14px}.choice.big input:checked+span small{color:#DCEFF4}
+.choice.ticks span{padding:10px 16px}
+.builder{max-width:560px}.builder h1{font-size:clamp(26px,6vw,36px)}.builder .btn{width:100%}.builder .row .btn{width:auto;flex:1 1 140px}
+.qn{font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.02em}
+.jobrow{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.share{display:grid;gap:10px}.btn.wa{background:#1F8F4E;border-color:#1F8F4E}.btn.wa:hover{background:#18753F}
+@media(max-width:640px){.top .wrap{height:auto;flex-wrap:wrap;gap:4px 12px;padding-top:8px;padding-bottom:6px}.nav{width:100%;margin-left:0;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:2px}input,select,textarea{font-size:16px}}
+/* .section came after .wrap and wiped its side padding, so signed-in pages touched the screen edge on phones */
+.wrap.section{padding-left:22px;padding-right:22px}
+@media(max-width:640px){.wrap,.wrap.section{padding-left:16px;padding-right:16px}.wrap.section{padding-top:28px;padding-bottom:44px}}
+.nav a{flex:none}.choice.big input:checked+span{background:var(--petrol);color:#fff}.choice.big input:checked+span b{color:#fff}

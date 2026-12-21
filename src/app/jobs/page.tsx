@@ -23,7 +23,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<{ t
         {last && <p className="dim small">Last search {new Date(last.at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Johannesburg' })}</p>}</div>
       <Form action={searchAction} className="stack"><Submit busy="Searching the web… up to a minute">Search for new jobs</Submit></Form>
     </div>
-    <AskBox />
+    <AskBox examples={false} where={{ mode: w.mode, location: w.location }} />
     {!src.firecrawl && !src.adzuna && <p className="msg info small">Right now JobFinder searches the free remote-job boards. The full web search across LinkedIn Jobs, Indeed, PNet, Careers24 and company sites switches on once its key is added.</p>}
     <nav className="row" aria-label="Job lists">{TABS.map(([k, t]) => <Link key={k} href={`/jobs?tab=${k}`} className={`btn small ${tab === k ? '' : 'line'}`} aria-current={tab === k ? 'page' : undefined}>{t} ({counts[k] ?? 0})</Link>)}</nav>
     {!jobs.length && <div className="card soft stack"><h3>{tab === 'new' ? 'No new matches yet' : 'Nothing here yet'}</h3><p className="dim">{tab === 'new' ? 'Press “Search for new jobs”. New adverts appear every day, so search again tomorrow.' : 'Use the buttons on a job to move it here.'}</p></div>}

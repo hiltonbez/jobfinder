@@ -11,8 +11,8 @@ export async function Top({ here, pub }: { here?: string; pub?: boolean }) {
     <Link href={u ? (done ? '/jobs' : '/start') : '/'} className="brand"><Mark /> JobFinder <small>by AiFundi</small></Link>
     <nav className="nav" aria-label="Main">
       {!u && <>{link('/#how', 'How it works')}{link('/signin', 'Sign in')}<Link href="/signup" className="btn small">Start free</Link></>}
-      {u && done && <>{link('/jobs', 'Jobs')}{link('/ask', 'Ask AI')}{link('/cv', 'My CV')}{link('/tailor', 'Tailor CV')}{link('/linkedin', 'LinkedIn')}{link('/profile', 'Profile')}</>}
-      {u && !done && link('/start', 'Setup')}
+      {u && done && <>{link('/ask', 'Find jobs')}{link('/jobs', 'My jobs')}{link('/cv', 'My CV')}{link('/tailor', 'Tailor CV')}{link('/linkedin', 'LinkedIn')}{link('/profile', 'Profile')}</>}
+      {u && !done && <>{link('/build', 'Build a CV')}{link('/start', 'Setup')}</>}
       {u && link('/account', 'Account')}
       {u?.is_admin && link('/admin', 'Admin')}
     </nav>

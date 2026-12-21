@@ -8,13 +8,14 @@ import { allow, checkPassword } from '@/lib/secure';
 import { fileText } from '@/lib/read';
 import { compareToJob, extractProfile, rankJobs, reviewLinkedIn, writeAtsCv } from '@/lib/ai';
 import { keepResult, runAsk } from '@/lib/asker';
-import { HOURS } from '@/lib/briefs';
+import { HOURS, briefWhere } from '@/lib/briefs';
 import { token } from '@/lib/secure';
 import { pageText } from '@/lib/page';
 import { applyTailor } from '@/lib/tailor';
 import { findJobs } from '@/lib/jobs';
 import { loadDemo } from '@/lib/demo';
 import { emptyExtracted, MODES, type Extracted, type JobFit, type Wants } from '@/lib/types';
+import { WORK, inSA, type Where, type WorkMode } from '@/lib/where';
 
 type St = { error?: string; ok?: string } | undefined;
 const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? '').trim().slice(0, max);
@@ -209,11 +210,19 @@ export async function limitAction(f: FormData) {
 }
 
 // Ask: a question in the person's own words becomes a web search, and the AI answers from what it finds.
+/** The person's remote / hybrid / office choice and place, from the Ask box or a saved search form. */
+function readWhere(f: FormData): Where | string {
+  const mode = s(f, 'mode', 10) as WorkMode, location = s(f, 'loc', 120).replace(/\s+/g, ' ');
+  if (!(mode in WORK)) return 'Choose how you want to work: remote, hybrid or at the office.';
+  if (mode === 'onsite' && location.length < 2) return 'Type where you want to work, for example Gauteng, Durban or Fourways.';
+  return { mode, location: mode === 'remote' ? '' : location };
+}
 export async function askAction(_: St, f: FormData): Promise<St> {
   const u = await signedIn(), question = s(f, 'q', 500).replace(/\s+/g, ' ');
   if (question.length < 5) return { error: 'Type what you are looking for, for example “find me handyman work near Fourways”.' };
+  const where = readWhere(f); if (typeof where === 'string') return { error: where };
   if (!(await allow(`ask:${u.id}`, 15, 60))) return { error: 'You have asked 15 questions this hour. Please try again a bit later.' };
-  const r = await runAsk(u.id, question);
+  const r = await runAsk(u.id, question, null, where);
   redirect(`/ask/${r.id}`);
 }
 export async function askSaveAction(f: FormData) {
@@ -240,11 +249,12 @@ export async function briefSaveAction(_: St, f: FormData): Promise<St> {
   const u = await signedIn(), question = s(f, 'q', 500).replace(/\s+/g, ' '), v = briefFields(f);
   if ('error' in v) return { error: v.error };
   if (question.length < 5) return { error: 'Type what you are looking for first.' };
+  const where = readWhere(f); if (typeof where === 'string') return { error: where };
   const n = await one('select count(*)::int n from briefs where user_id=$1', [u.id]);
   if ((n?.n ?? 0) >= 10) return { error: 'You can keep up to 10 saved searches. Delete one under Profile first.' };
   const had = await one('select id from briefs where user_id=$1 and lower(question)=lower($2)', [u.id, question]);
-  if (had) await q('update briefs set email=$2, hour=$3, daily=$4 where id=$1', [had.id, v.email || u.email, v.hour, v.daily]);
-  else await q('insert into briefs(user_id,question,email,hour,daily,token,sent) values($1,$2,$3,$4,$5,$6,$7)', [u.id, question, v.email || u.email, v.hour, v.daily, token(), JSON.stringify(sentFrom(await one('select results from asks where id=$1 and user_id=$2', [/^[0-9a-f-]{36}$/i.test(s(f, 'ask', 60)) ? s(f, 'ask', 60) : null, u.id])))]);
+  if (had) await q('update briefs set email=$2, hour=$3, daily=$4, mode=$5, location=$6 where id=$1', [had.id, v.email || u.email, v.hour, v.daily, where.mode, where.location]);
+  else await q('insert into briefs(user_id,question,email,hour,daily,token,sent,mode,location) values($1,$2,$3,$4,$5,$6,$7,$8,$9)', [u.id, question, v.email || u.email, v.hour, v.daily, token(), JSON.stringify(sentFrom(await one('select results from asks where id=$1 and user_id=$2', [/^[0-9a-f-]{36}$/i.test(s(f, 'ask', 60)) ? s(f, 'ask', 60) : null, u.id]))), where.mode, where.location]);
   revalidatePath('/ask', 'layout'); revalidatePath('/profile');
   return { ok: v.daily ? `Saved. Your morning brief goes to ${v.email} at ${String(v.hour).padStart(2, '0')}:00 (South African time), with any new jobs.` : 'Saved. Find it under Profile, and run it again any time.' };
 }
@@ -258,9 +268,9 @@ export async function briefDeleteAction(f: FormData) {
   const u = await signedIn(); await q('delete from briefs where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]); revalidatePath('/profile');
 }
 export async function briefRunAction(f: FormData) {
-  const u = await signedIn(), b = await one('select id, question from briefs where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]); if (!b) redirect('/profile');
+  const u = await signedIn(), b = await one('select id, question, mode, location from briefs where id=$1 and user_id=$2', [s(f, 'id', 60), u.id]); if (!b) redirect('/profile');
   if (!(await allow(`ask:${u.id}`, 15, 60))) redirect('/profile?busy=1');
-  const r = await runAsk(u.id, b.question, b.id); redirect(`/ask/${r.id}`);
+  const r = await runAsk(u.id, b.question, b.id, briefWhere(b)); redirect(`/ask/${r.id}`);
 }
 /** From the link in the email: no sign-in needed, the token is the key. */
 export async function stopAction(_: St, f: FormData): Promise<St> {

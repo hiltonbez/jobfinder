@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { Foot, Top } from '@/components/top';
 import { Form, Submit } from '@/components/client';
 import { AtsSummary, CvPaper, LinkedInReview, WantsFields } from '@/components/views';
@@ -23,7 +24,13 @@ export default async function Start() {
     </div>
 
     {step === 1 && <div className="stack-lg fade">
-      <div className="stack"><h1>Hi {u.name || 'there'}, let’s find you work</h1><p className="note">Start with your CV and LinkedIn profile. JobFinder reads them to learn about your experience, so you don’t have to type it all again.</p></div>
+      <div className="stack"><h1>Hi {u.name || 'there'}, let’s find you work</h1></div>
+      <div className="card stack" style={{ borderColor: 'var(--teal)' }}>
+        <h2>No CV? Start here</h2>
+        <p className="dim">Answer 5 short questions on your phone and we write a CV for you. Then search for jobs. Work experience is optional.</p>
+        <Link className="btn" href="/build">Build my CV</Link>
+      </div>
+      <p className="note">Already have a CV? Upload it with your LinkedIn profile below. JobFinder reads them, so you don’t have to type it all again.</p>
       <Form action={uploadAction} className="stack-lg">
         <div className="card stack">
           <h2>1. Your CV</h2>

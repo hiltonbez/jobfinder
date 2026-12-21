@@ -11,6 +11,8 @@ A free, open-source AI job hunting assistant for people looking for work. Live a
 7. **Tailor your CV to a job**: paste, upload or link a job advert. JobFinder compares it with your CV and LinkedIn, shows what matches and what is missing, and suggests changes. You tick the ones you want, and it makes a CV for that job to download. It never adds skills you have not shown.
 8. **Ask in your own words**: “find me handyman work near Fourways”. The AI works out what you mean, searches job sites and the web, and answers with the best matches.
 9. **Saved searches and a morning brief**: save any question and JobFinder runs it every morning and emails you what is new (through Resend). Every email has a one-click stop link.
+10. **No CV? CV Builder**: five short questions on a phone (the work you want, skills, schooling, work experience, contact details). Work experience is optional: add one job, up to five, or skip. The AI writes an ATS-ready CV to download, email (to yourself or straight to an employer) or send on WhatsApp.
+11. **Remote, hybrid or at the office**: every search asks how and where you want to work. Remote searches only remote job sites worldwide; hybrid searches South African job sites only; a place (e.g. Gauteng) keeps results to that province. The rules are in `src/lib/where.ts`.
 
 ## Why LinkedIn is not edited directly
 
@@ -27,6 +29,7 @@ Job sources (each optional, each fails quietly):
 | Firecrawl search | `FIRECRAWL_API_KEY` | The whole web: LinkedIn Jobs, Indeed, PNet, Careers24, Glassdoor, company sites |
 | Adzuna | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Job index in 19 countries including South Africa |
 | Remotive | none | Remote jobs |
+| Himalayas, Jobicy | none | Remote jobs worldwide |
 | Arbeitnow | none | Remote and European jobs |
 
 Without `ANTHROPIC_API_KEY` every step still works on simple built-in rules, so the app can run before the key is added.

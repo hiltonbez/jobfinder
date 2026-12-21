@@ -2,6 +2,10 @@ import 'server-only';
 import { one, q } from './db';
 import { runAsk } from './asker';
 import { APP_URL, briefHtml, send } from './mail';
+import { WORK, type Where } from './where';
+
+/** A saved search's remote / hybrid / office rule. Searches saved before the choice existed have none. */
+export const briefWhere = (b: { mode?: string; location?: string }): Where | undefined => b.mode && b.mode in WORK ? { mode: b.mode as Where['mode'], location: b.location ?? '' } : undefined;
 
 /** Today's date and hour in South Africa, where brief times are set. */
 export function saNow(d = new Date()) {
@@ -12,8 +16,8 @@ export const HOURS = [5, 6, 7, 8, 9, 10, 11, 12];
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 /** Runs one saved search and emails what is new. Returns how many new results it emailed. */
-export async function sendBrief(b: { id: string; user_id: string; question: string; email: string; token: string; sent: string[] }, day: string) {
-  const r = await runAsk(b.user_id, b.question, b.id);
+export async function sendBrief(b: { id: string; user_id: string; question: string; email: string; token: string; sent: string[]; mode?: string; location?: string }, day: string) {
+  const r = await runAsk(b.user_id, b.question, b.id, briefWhere(b));
   const sent = new Set(b.sent ?? []);
   const fresh = r.results.filter(j => !sent.has(j.url));
   await q('update briefs set last_ask_id=$2, sent=$3 where id=$1', [b.id, r.id, JSON.stringify([...fresh.map(j => j.url), ...(b.sent ?? [])].slice(0, 600))]);

@@ -3,19 +3,23 @@ import Link from 'next/link';
 import { Foot, Top } from '@/components/top';
 import { AskBox } from '@/components/ask';
 import { Allowance } from '@/components/allowance';
-import { q } from '@/lib/db';
+import { q, one } from '@/lib/db';
+import type { Where } from '@/lib/where';
 import { signedIn } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Ask JobFinder', robots: { index: false } };
 
-export default async function Ask({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const u = await signedIn(), pre = String((await searchParams).q ?? '').slice(0, 500);
+export default async function Ask({ searchParams }: { searchParams: Promise<{ q?: string; mode?: string; loc?: string; new?: string }> }) {
+  const u = await signedIn(), sp = await searchParams, pre = String(sp.q ?? '').slice(0, 500);
+  const p = await one('select wants from profiles where user_id=$1', [u.id]), w = p?.wants ?? {};
+  const where = { mode: (sp.mode ?? w.mode) as Where['mode'], location: String(sp.loc ?? w.location ?? '').slice(0, 120) };
   const past = await q(`select id, question, created_at, jsonb_array_length(results)::int n from asks where user_id=$1 order by created_at desc limit 30`, [u.id]);
   return <><Top here="/ask" /><main className="wrap narrow section stack-lg">
-    <div className="stack"><h1>Ask JobFinder</h1>
-      <p className="note">Ask for any kind of work, anywhere, in your own words. JobFinder works out what you mean, searches job sites and the wider web, and tells you what it found, best matches first.</p></div>
+    <div className="stack"><h1>Find jobs</h1>
+      {sp.new && <p className="msg good">Your CV is ready. Now let’s find you work.</p>}
+      <p className="note">Say what work you want, choose remote, hybrid or at the office, and where. JobFinder searches the job sites and the web for you, best matches first.</p></div>
     <Allowance userId={u.id} brief />
-    <AskBox value={pre} />
+    <AskBox value={pre} where={where} />
     {past.length > 0 && <section className="stack"><h2>Your questions</h2>
       <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>{past.map(a => <li key={a.id} className="card row between" style={{ alignItems: 'center' }}>
         <div className="stack" style={{ gap: 2 }}><Link href={`/ask/${a.id}`} style={{ display: 'block' }}><b>{a.question}</b></Link>
